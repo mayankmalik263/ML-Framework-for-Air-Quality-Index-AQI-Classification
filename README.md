@@ -5,16 +5,16 @@ This project is an Applied Machine Learning framework designed to classify the A
 
 Rather than relying on post-regression thresholding, this engine utilizes a direct multi-class classification architecture, taking localized atmospheric pollutants (PM2.5, PM10, NO2, CO) and meteorological conditions (Temperature, Humidity, Wind Speed) as inputs to map complex, non-linear environmental interactions.
 
-**Key Achievement:** After the move to **XGBoost** and to one merged dataset, the accuracy rose from ~57% to **~98%**. The test also changed: the first model was trained on data from before 2025 and tested on 2025 data, and the final model uses a random 80/20 split of the merged data. So the two figures are not a direct comparison of the algorithms.
+**Key Achievement:** The model puts **98.7%** of the test readings in the correct class. The test is a random 20% of two merged datasets. A model that learns from the first dataset only gets **~57%** on the second one, because the two datasets give different AQI scores to the same air.
 
 ---
 
 ## 🚀 Project Evolution & Architectural Iterations
 Throughout the development lifecycle, several major architectural upgrades were implemented to transition the project from a theoretical baseline to a production-ready, robust system:
 
-### 1. **Algorithm & Data Pipeline Overhaul (Addressing Data Drift)**
-   * **Initial State:** A Random Forest classifier trained on pre-2025 data and tested on 2025 data suffered from temporal data drift, yielding only **~57% accuracy**.
-   * **Root Cause:** Temporal misalignment between training and test datasets caused severe distribution shift.
+### 1. **Algorithm & Data Pipeline Overhaul (Two Datasets, Two AQI Scales)**
+   * **Initial State:** A Random Forest classifier trained on the first dataset and tested on the second one (2025) reached only **~57% accuracy**.
+   * **Root Cause:** The two datasets do not calculate the AQI in the same way. It is not the algorithm, and it is not the change of year (see the table in "Where the 57% Comes From").
    * **Solution:** 
      - Unified historical (`delhi_ncr_aqi_dataset.csv`) and 2025 (`delhi-weather-aqi-2025.csv`) datasets into a "Master Dataset"
      - Transitioned core engine to **XGBoost (Extreme Gradient Boosting)** with optimized hyperparameters
@@ -278,13 +278,22 @@ The model excels across all three AQI categories:
 | **Good** (0-100) | 0.99 | 0.99 | 0.99 | 9,974 |
 | **Poor** (101-300) | 0.98 | 0.99 | 0.98 | 20,823 |
 
-### What Changed Between 57% and 98%
+### Where the 57% Comes From
 
-1. **Data:** The final model trains on both datasets. The first model had not seen any 2025 data.
-2. **Test:** The final test is a random 20% of the merged data, so it is similar to the training data.
-3. **Algorithm:** XGBoost replaced the Random Forest (200 trees, depth 7, learning rate 0.1, row sampling 0.8).
+We trained both algorithms on the first dataset, with data from before 2025 only. Then we tested them on 2025 data from each dataset:
 
-We did not measure how much each change added.
+| Model | 2025 data, first dataset | 2025 data, second dataset |
+|-------|--------------------------|---------------------------|
+| Random Forest | 100.0% | 57.5% |
+| XGBoost | 99.8% | 57.6% |
+
+- **Algorithm:** Both models give the same result, so XGBoost did not cause the increase.
+- **Time:** Both tests use 2025 data, so the year did not cause the low score.
+- **Labels:** In the first dataset, the Indian AQI formula on PM2.5 and PM10 gives the same class for 99.7% of the rows. In the second dataset, it gives the same class for only 60%.
+
+The final model learns from both datasets, so it learns both scales. That is why it reaches 98.7% on the merged test set.
+
+**Limit:** The AQI is calculated from pollutants that are also inputs of the model. The model mostly learns this calculation. It does not forecast future air quality.
 
 ### Key Insights from Feature Importance
 Top predictive features (XGBoost feature_importances_):
@@ -420,9 +429,9 @@ predicted_class = le.inverse_transform(prediction)
 ## 📚 Academic References & Methodology
 
 - **Data Source:** Merged historical Delhi NCR AQI archives with 2025 real-time sensor data
-- **Algorithm Choice:** XGBoost replaced the first Random Forest model
+- **Algorithm Choice:** XGBoost replaced the first Random Forest model. Both give about the same accuracy
 - **Evaluation Protocol:** Stratified random 80/20 train-test split on the merged dataset
-- **Validation Strategy:** One held-out test set. The model is not tested on a later time period, so its accuracy on future data is not known
+- **Validation Strategy:** One random held-out test set. In a second test, a model that learned from the oldest 80% of each dataset was correct for 99.6% of the newest 20%
 
 ---
 
