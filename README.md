@@ -5,7 +5,7 @@ This project is an Applied Machine Learning framework designed to classify the A
 
 Rather than relying on post-regression thresholding, this engine utilizes a direct multi-class classification architecture, taking localized atmospheric pollutants (PM2.5, PM10, NO2, CO) and meteorological conditions (Temperature, Humidity, Wind Speed) as inputs to map complex, non-linear environmental interactions.
 
-**Key Achievement:** After transitioning to **XGBoost**, the model accuracy improved dramatically from ~57% to **~98%**, demonstrating the power of sophisticated ensemble methods combined with unified data harmonization.
+**Key Achievement:** After the move to **XGBoost** and to one merged dataset, the accuracy rose from ~57% to **~98%**. The test also changed: the first model was trained on data from before 2025 and tested on 2025 data, and the final model uses a random 80/20 split of the merged data. So the two figures are not a direct comparison of the algorithms.
 
 ---
 
@@ -19,7 +19,7 @@ Throughout the development lifecycle, several major architectural upgrades were 
      - Unified historical (`delhi_ncr_aqi_dataset.csv`) and 2025 (`delhi-weather-aqi-2025.csv`) datasets into a "Master Dataset"
      - Transitioned core engine to **XGBoost (Extreme Gradient Boosting)** with optimized hyperparameters
      - Implemented stratified 80/20 train-test split on unified data to preserve class distribution
-   * **Result:** Model successfully learned cross-temporal patterns, achieving **~98% accuracy** on unseen test data.
+   * **Result:** **~98% accuracy** on the 20% of the merged data that the model did not see in training.
 
 ### 2. **Dynamic Real-World Sampling (CLI Enhancement)**
    * **Initial State:** Presentation CLI used hardcoded, theoretical sensor values for environmental scenarios.
@@ -100,10 +100,12 @@ delhi-ncr-aqi-classification/
 
 ### Key Data Files
 
-| File | Source | Purpose | Rows |
-|------|--------|---------|------|
-| `delhi_ncr_aqi_dataset.csv` | Historical archives | Pre-2025 baseline training data | ~8000+ |
-| `delhi-weather-aqi-2025.csv` | 2025 sensors & meteorological data | Recent validation & temporal diversity | ~2000+ |
+| File | Source | Purpose |
+|------|--------|---------|
+| `delhi_ncr_aqi_dataset.csv` | Historical archives | Pre-2025 data |
+| `delhi-weather-aqi-2025.csv` | 2025 sensors & meteorological data | 2025 data |
+
+The CSV files are not in this repository. Download them from the links in `dataset links.txt`.
 
 ---
 
@@ -171,12 +173,13 @@ python cli_aqi_project.py
 Upon running, the script will:
 1. **Data Loading** - Read and merge historical + 2025 datasets
 2. **Preprocessing** - Clean, normalize, and encode features
-3. **Model Training** - Train XGBoost on 80% of unified data (~10,000 rows)
+3. **Model Training** - Train XGBoost on 80% of the merged data (about 203,000 rows)
 4. **Evaluation** - Print rigorous Classification Report (Accuracy, Precision, Recall, F1-Score)
 5. **Visualization** - Generate and save three PNG charts
 6. **Interactive CLI** - Launch the prediction tool for scenario testing
 
 ### Expected Console Output
+The scores in this example come from the saved confusion matrix.
 ```
 Starting Delhi NCR AQI Model Training...
 Loading datasets...
@@ -184,15 +187,15 @@ Generating evaluation graphs...
 Training XGBoost classifier...
 Evaluating model performance on test data...
 
-Overall Accuracy: 98.45%
+Overall Accuracy: 98.65%
 
 Classification Report:
               precision    recall  f1-score   support
-        Bad       0.98      0.97      0.97       543
-       Good       0.99      0.99      0.99       812
-       Poor       0.97      0.97      0.97       645
-    accuracy                           0.98      2000
-   macro avg       0.98      0.98      0.98      2000
+         Bad       0.99      0.98      0.99     20048
+        Good       0.99      0.99      0.99      9974
+        Poor       0.98      0.99      0.98     20823
+    accuracy                           0.99     50845
+   macro avg       0.99      0.99      0.99     50845
 
 Interactive Prediction Tool
 -------------------------
@@ -255,38 +258,42 @@ Wind Speed (kph): 3
 
 ## 📊 Model Performance & Evaluation
 
+All figures in this section come from the saved confusion matrix (`2_confusion_matrix.png`).
+
 ### Overall Metrics
 | Metric | Value |
 |--------|-------|
-| **Overall Accuracy** | **~98%** |
-| **Macro F1-Score** | 0.98 |
-| **Precision (Bad Category)** | 0.98 |
-| **Recall (Bad Category)** | 0.97 |
-| **Number of Test Samples** | 2,000 |
+| **Overall Accuracy** | **98.7%** |
+| **Macro F1-Score** | 0.99 |
+| **Precision (Bad Category)** | 0.99 |
+| **Recall (Bad Category)** | 0.98 |
+| **Number of Test Samples** | 50,845 |
 
 ### Per-Class Performance
 The model excels across all three AQI categories:
 
 | Category | Precision | Recall | F1-Score | Support |
 |----------|-----------|--------|----------|---------|
-| **Bad** (>300) | 0.98 | 0.97 | 0.97 | ~543 |
-| **Good** (0-100) | 0.99 | 0.99 | 0.99 | ~812 |
-| **Poor** (101-300) | 0.97 | 0.97 | 0.97 | ~645 |
+| **Bad** (>300) | 0.99 | 0.98 | 0.99 | 20,048 |
+| **Good** (0-100) | 0.99 | 0.99 | 0.99 | 9,974 |
+| **Poor** (101-300) | 0.98 | 0.99 | 0.98 | 20,823 |
 
-### Why XGBoost Achieved 98% (vs Random Forest's 57%)
+### What Changed Between 57% and 98%
 
-1. **Ensemble Strength:** XGBoost's sequential boosting corrects misclassifications from weak learners, while Random Forest relies on parallel averaging.
-2. **Temporal Pattern Learning:** Unified dataset allowed XGBoost to learn temporal relationships; RF saw distribution shift.
-3. **Hyperparameter Optimization:** Fine-tuned learning rate (0.1) and tree depth (7) prevent overfitting on noise.
-4. **Regularization:** Subsample ratio (0.8) and early stopping mechanisms prevent model divergence.
+1. **Data:** The final model trains on both datasets. The first model had not seen any 2025 data.
+2. **Test:** The final test is a random 20% of the merged data, so it is similar to the training data.
+3. **Algorithm:** XGBoost replaced the Random Forest (200 trees, depth 7, learning rate 0.1, row sampling 0.8).
+
+We did not measure how much each change added.
 
 ### Key Insights from Feature Importance
 Top predictive features (XGBoost feature_importances_):
-1. **PM2.5** - Strongest single indicator of poor air quality
-2. **Wind Speed** - Pollutant dispersal capability (inverse correlation with AQI)
-3. **Temperature** - Affects atmospheric stability and pollutant density
-4. **Humidity** - Influences particle formation and behavior
-5. **PM10, NO2, CO** - Secondary indicators with lower but meaningful importance
+1. **PM10** - 55.9%
+2. **CO** - 29.7%
+3. **PM2.5** - 11.1%
+4. **Humidity, Temperature, NO2, Wind Speed** - about 1% each
+
+PM2.5 and PM10 rise and fall together (correlation 0.89), so the model can use one in place of the other.
 
 ---
 
@@ -413,9 +420,9 @@ predicted_class = le.inverse_transform(prediction)
 ## 📚 Academic References & Methodology
 
 - **Data Source:** Merged historical Delhi NCR AQI archives with 2025 real-time sensor data
-- **Algorithm Choice:** XGBoost selected over Random Forest, SVM, and Logistic Regression for superior handling of non-linear feature interactions
-- **Evaluation Protocol:** Stratified 80/20 train-test split on unified temporal dataset
-- **Validation Strategy:** Cross-validation on unseen 2025 test set demonstrates temporal robustness
+- **Algorithm Choice:** XGBoost replaced the first Random Forest model
+- **Evaluation Protocol:** Stratified random 80/20 train-test split on the merged dataset
+- **Validation Strategy:** One held-out test set. The model is not tested on a later time period, so its accuracy on future data is not known
 
 ---
 
@@ -438,7 +445,7 @@ This project is created for educational purposes as part of a university Applied
 
 ## ✨ Key Achievements
 
-✅ **98% Model Accuracy** - Dramatic improvement from initial 57% Random Forest baseline  
+✅ **98% Model Accuracy** - On a random 20% test split of the merged data  
 ✅ **Production-Ready CLI** - Professional interactive tool suitable for live presentations  
 ✅ **Automated Visualizations** - Publication-ready charts generated on each run  
 ✅ **Temporal Data Harmonization** - Successfully unified multi-year datasets with different schemas  
